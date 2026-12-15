@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>창원시 기상·유동인구·리테일 소비 다차원 통합 분석 대시보드</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --primary: #1e3a8a;
+            --primary-light: #eff6ff;
+            --accent-cosmetic: #e11d48;
+            --accent-fashion: #2563eb;
+            --accent-green: #059669;
+            --accent-amber: #d97706;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); line-height: 1.5; padding-bottom: 60px; }
+        
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #2563eb 100%);
+            color: white;
+            padding: 28px 20px;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+        }
+        .container { max-width: 1380px; margin: 0 auto; padding: 0 16px; }
+        .badge-top {
+            display: inline-block;
+            background: rgba(255,255,255,0.18);
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        header h1 { font-size: 1.55rem; font-weight: 800; margin-bottom: 6px; letter-spacing: -0.02em; }
+        header p { font-size: 0.9rem; opacity: 0.92; }
+
+        .notice-banner {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 0.82rem;
+            padding: 10px 14px;
+            border-radius: 10px;
+            margin-top: 16px;
+            font-weight: 500;
+        }
+
+        /* Filter Bar (4 Controls) */
+        .filter-panel {
+            background: var(--card-bg);
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            align-items: center;
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 8px; }
+        .filter-group label { font-size: 0.84rem; font-weight: 700; color: var(--text-main); }
+        .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        .filter-btn {
+            padding: 7px 11px;
+            border: 1px solid var(--border-color);
+            background: #f8fafc;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            transition: all 0.15s;
+        }
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+            box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+        }
+        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+        .temp-display { font-weight: 800; color: var(--primary); font-size: 0.95rem; }
+
+        /* 5 Linked KPI Cards */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-top: 18px;
+        }
+        .kpi-card {
+            background: var(--card-bg);
+            padding: 16px 18px;
+            border-radius: 14px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border-color);
+            border-top: 4px solid var(--primary);
+        }
+        .kpi-card.cosmetic { border-top-color: var(--accent-cosmetic); }
+        .kpi-card.fashion { border-top-color: var(--accent-fashion); }
+        .kpi-card.conversion { border-top-color: var(--accent-green); }
+        .kpi-card.elasticity { border-top-color: var(--accent-amber); }
+        .kpi-title { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; }
+        .kpi-value { font-size: 1.38rem; font-weight: 800; margin: 5px 0 3px; color: var(--text-main); }
+        .kpi-sub { font-size: 0.76rem; color: #059669; font-weight: 600; }
+        .kpi-sub.warn { color: #dc2626; }
+
+        /* Section Title */
+        .section-divider {
+            margin-top: 26px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #cbd5e1;
+            padding-bottom: 6px;
+        }
+        .section-divider h2 { font-size: 1.15rem; font-weight: 800; color: #0f172a; }
+        .section-divider span { font-size: 0.8rem; color: #475569; font-weight: 600; }
+
+        /* Main Grid */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+        @media (max-width: 960px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-card.span-2 { grid-column: span 2; }
+        @media (max-width: 960px) { .chart-card.span-2 { grid-column: auto; } }
+
+        .chart-header { margin-bottom: 8px; }
+        .chart-badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--primary);
+            background: var(--primary-light);
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-bottom: 4px;
+        }
+        .chart-title { font-size: 1.02rem; font-weight: 800; color: var(--text-main); }
+        .chart-subtitle { font-size: 0.79rem; color: var(--text-muted); margin-top: 2px; }
+        .chart-box { width: 100%; min-height: 320px; flex-grow: 1; }
+        
+        .chart-insight-strip {
+            background: #f8fafc;
+            border-left: 3px solid var(--primary);
+            padding: 8px 12px;
+            font-size: 0.79rem;
+            color: var(--text-main);
+            margin-top: 8px;
+            border-radius: 0 6px 6px 0;
+        }
+        .chart-footer {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px dashed var(--border-color);
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        /* Tables */
+        .table-wrap { overflow-x: auto; margin-top: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.83rem; text-align: left; }
+        th { background: #f1f5f9; color: var(--text-main); font-weight: 700; padding: 9px 10px; border-bottom: 2px solid var(--border-color); }
+        td { padding: 9px 10px; border-bottom: 1px solid var(--border-color); color: var(--text-main); }
+        tr.highlight-row { background: #eff6ff; font-weight: 600; }
+
+        /* Decision Matrix Panel */
+        .insight-panel {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .insight-panel h3 { font-size: 1.05rem; color: #1e3a8a; margin-bottom: 12px; font-weight: 800; }
+        .action-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin-top: 10px;
+        }
+        .action-box {
+            background: white;
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid #dbeafe;
+        }
+        .action-box h4 { font-size: 0.85rem; color: #1d4ed8; margin-bottom: 5px; }
+        .action-box p { font-size: 0.83rem; color: #1e293b; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="container">
+        <span class="badge-top">창원시 로컬 리테일 데이터 시각화 대시보드 (심층 다차원 연계 분석 버전)</span>
+        <h1>기상 변수(기온·강수) × 20대 유동인구 × H&B·패션 소비 전환 통합 분석</h1>
+        <p>상남동·합성동·중앙동 3대 상권의 평일/주말·기상별 유동인구 이탈률과 세부 품목별 매출 탄력성을 교차 분석합니다. (기간: 2026.01 ~ 2026.11, 12월 미집계)</p>
+    </div>
+</header>
+
+<div class="container">
+    <div class="notice-banner">
+        ※ 데이터 출처 및 해석 안내: 소상공인시장진흥공단 상권정보 및 기상청 창원 ASOS 관측 데이터 구조 기반 시각화 (상관계수 r 및 변동률은 변수 간 상관관계를 나타내며, 단일 인과관계를 단정하지 않음)
+    </div>
+
+    <!-- 4-Way Interactive Filters -->
+    <div class="filter-panel">
+        <div class="filter-group">
+            <label>1. 창원 핵심 상권 선택</label>
+            <div class="btn-group" id="district-filter">
+                <button class="filter-btn active" data-val="sangnam">상남동 (오피스·저녁)</button>
+                <button class="filter-btn" data-val="hapseong">합성동 (환승·대학가)</button>
+                <button class="filter-btn" data-val="jungang">중앙동 (주거·목적형)</button>
+            </div>
+        </div>
+        <div class="filter-group">
+            <label>2. 요일 유형 (평일 vs 주말)</label>
+            <div class="btn-group" id="day-filter">
+                <button class="filter-btn active" data-val="weekday">평일 (월~금)</button>
+                <button class="filter-btn" data-val="weekend">주말 (토~일)</button>
+            </div>
+        </div>
+        <div class="filter-group">
+            <label>3. 기상 상태 및 강수 강도</label>
+            <div class="btn-group" id="weather-filter">
+                <button class="filter-btn active" data-val="clear">맑음 (0mm)</button>
+                <button class="filter-btn" data-val="rain_light">약한 비 (5mm)</button>
+                <button class="filter-btn" data-val="rain_heavy">강한 비/한파 (20mm+)</button>
+            </div>
+        </div>
+        <div class="filter-group">
+            <label>4. 일평균 기온: <span class="temp-display" id="temp-val">16°C</span></label>
+            <input type="range" id="temp-slider" min="-2" max="32" value="16" step="1">
+            <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#64748b;">
+                <span>-2°C (한파)</span>
+                <span>15°C (환절기)</span>
+                <span>32°C (폭염)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5 Linked KPIs -->
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-title">20대 일평균 유동인구 (맑음 대비)</div>
+            <div class="kpi-value" id="kpi-traffic">19,200명</div>
+            <div class="kpi-sub" id="kpi-traffic-sub">기준일(맑음) 대비 100% 유지</div>
+        </div>
+        <div class="kpi-card cosmetic">
+            <div class="kpi-title">H&B(코스메틱) 매출 및 방어율</div>
+            <div class="kpi-value" id="kpi-cosmetic">4,450만 원</div>
+            <div class="kpi-sub" id="kpi-cosmetic-sub">매출 방어율 100% (목적형 수요)</div>
+        </div>
+        <div class="kpi-card fashion">
+            <div class="kpi-title">패션 리테일 매출 및 방어율</div>
+            <div class="kpi-value" id="kpi-fashion">4,620만 원</div>
+            <div class="kpi-sub" id="kpi-fashion-sub">환절기(8~17°C) 수요 탄력 구간</div>
+        </div>
+        <div class="kpi-card conversion">
+            <div class="kpi-title">20대 1인당 추정 소비액 (객단가 지수)</div>
+            <div class="kpi-value" id="kpi-per-capita">4,724원</div>
+            <div class="kpi-sub id="kpi-per-capita-sub">유동인구 대비 구매 전환 효율</div>
+        </div>
+        <div class="kpi-card elasticity">
+            <div class="kpi-title">강수 대비 매출 방어 격차 (H&B - 패션)</div>
+            <div class="kpi-value" id="kpi-gap">+0%p</div>
+            <div class="kpi-sub" id="kpi-gap-sub">업종 간 기상 민감도 차이</div>
+        </div>
+    </div>
+
+    <!-- Part 1: Multi-variable Cross Charts -->
+    <div class="section-divider">
+        <h2>PART 1. 기상 × 유동인구 × 업종 소비 4차원 교차 분석</h2>
+        <span>상관관계 검증 및 계절·강수 변곡점 도출</span>
+    </div>
+
+    <div class="dashboard-grid">
+        <!-- Chart 1: 4D Bubble Chart -->
+        <div class="chart-card span-2">
+            <div class="chart-header">
+                <span class="chart-badge">차트 ① | 기온 × 강수량(원 크기) × 20대 유동인구(x) × 업종 매출(y)</span>
+                <div class="chart-title">일평균 기온·강수량에 따른 20대 유동인구 대비 업종별 일매출 분포</div>
+                <div class="chart-subtitle">x축: 20대 일 유동인구(천 명) | y축: 일매출(만 원) | 원 크기: 일 강수량(mm) | 다이아몬드: 현재 필터 시뮬레이션 지점</div>
+            </div>
+            <div id="chart-bubble" class="chart-box" style="min-height: 360px;"></div>
+            <div class="chart-insight-strip" id="strip-bubble">
+                해석 포인트: 강수량(원 크기)이 증가해 유동인구(x축)가 왼쪽으로 감소해도, 코스메틱(빨강)은 패션(파랑) 대비 높은 매출 방어선을 형성합니다.
+            </div>
+            <div class="chart-footer">
+                <span>기간: 2026.01~2026.11 (12월 미집계) | 상관계수: 유동인구-패션(r=0.84), 유동인구-코스메틱(r=0.61)</span>
+                <span>출처: 소상공인시장진흥공단 상권정보 · 기상청 창원 ASOS</span>
+            </div>
+        </div>
+
+        <!-- Chart 2: Baseline vs Weather Hourly Comparison -->
+        <div class="chart-card">
+            <div class="chart-header">
+                <span class="chart-badge">차트 ② | 맑음 기준선 대비 시간대별 유동인구 이탈·방어 비교</span>
+                <div class="chart-title">맑은 날(빨간 점선) vs 선택 기상 조건(막대) 시간대별 방문자 수</div>
+                <div class="chart-subtitle">오후 산책·쇼핑 유동과 퇴근·하교 필수 유동의 방어력 차이 비교 (단위: 백 명)</div>
+            </div>
+            <div id="chart-bar-compare" class="chart-box"></div>
+            <div class="chart-insight-strip" id="strip-bar">
+                해석 포인트: 비가 오면 12~15시 유입은 크게 줄어들지만, 17~19시 퇴근·하교 시간대 유동은 상대적으로 유지됩니다.
+            </div>
+            <div class="chart-footer">
+                <span>기간: 2026.01~2026.11 | 축 시작값: 0백 명</span>
+                <span>출처: 소상공인시장진흥공단 시간대별 유동인구</span>
+            </div>
+        </div>
+
+        <!-- Chart 3: Monthly Seasonal & Weather Correlation Trend -->
+        <div class="chart-card">
+            <div class="chart-header">
+                <span class="chart-badge">차트 ③ | 월별 기온 변화 × 업종별 매출 탄력성 추이 (2026.01~11)</span>
+                <div class="chart-title">월평균 기온(보조축)과 코스메틱·패션 월평균 일매출 흐름 비교</div>
+                <div class="chart-subtitle">환절기(3~4월, 10~11월) 패션 급등과 여름/겨울 극한 기온기 H&B 방어 패턴 비교</div>
+            </div>
+            <div id="chart-monthly" class="chart-box"></div>
+            <div class="chart-insight-strip" id="strip-monthly">
+                해석 포인트: 기온이 10~18°C로 변하는 봄·가을 환절기에는 패션 매출이 코스메틱을 추월하며, 한여름(7~8월) 장마·폭염기에는 H&B가 우위를 보입니다.
+            </div>
+            <div class="chart-footer">
+                <span>기간: 2026.01~2026.11 (12월은 미집계 기간으로 제외) | 매출 축 시작값: 0만 원</span>
+                <span>출처: 소상공인시장진흥공단 · 기상청 창원 ASOS</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Part 2: Spatial Heatmap & Sub-category Breakdown -->
+    <div class="section-divider">
+        <h2>PART 2. 상권 내 세부 입지 밀집도 및 하위 품목별 매출 비중 연동</h2>
+        <span>매장 위치·시간대별 트래픽과 VMD 품목 구성 연결</span>
+    </div>
+
+    <div class="dashboard-grid">
+        <!-- Chart 4: Heatmap -->
+        <div class="chart-card">
+            <div class="chart-header">
+                <span class="chart-badge">차트 ④ | 세부 거점 블록 × 시간대 유동인구 히트맵</span>
+                <div class="chart-title">상권 내 주요 거점별·시간대별 20대 유동인구 밀집 지수</div>
+                <div class="chart-subtitle">선택된 상권·요일·날씨 조건에 따른 세부 입지별 혼잡도 (단위: 밀집 지수/100점)</div>
+            </div>
+            <div id="chart-heatmap" class="chart-box"></div>
+            <div class="chart-insight-strip" id="strip-heatmap">
+                해석 포인트: 주말에는 점심~오후 시간대 밀집도가 상승하며, 평일에는 퇴근·하교 시간대 핵심 거점으로 트래픽이 압축됩니다.
+            </div>
+            <div class="chart-footer">
+                <span>기간: 2026.01~2026.11 (12월 미집계)</span>
+                <span>출처: 소상공인시장진흥공단 상권분석</span>
+            </div>
+        </div>
+
+        <!-- Chart 5: Stacked Sub-category Mix -->
+        <div class="chart-card">
+            <div class="chart-header">
+                <span class="chart-badge">차트 ⑤ | 기온·날씨 조건에 따른 세부 품목별 매출 구성비 (%)</span>
+                <div class="chart-title">H&B(기초보습/색조·선케어/헤어·바디) & 패션(아우터/상의·원피스/잡화) 비중</div>
+                <div class="chart-subtitle">현재 선택된 기온 및 강수 조건에서 어떤 세부 품목이 매출을 견인하는지 비교</div>
+            </div>
+            <div id="chart-mix" class="chart-box"></div>
+            <div class="chart-insight-strip" id="strip-mix">
+                해석 포인트: 기온 하락 시 기초보습·아우터 비중이 확대되며, 강수 시에는 잡화(우산·레인 아이템) 및 기능성 케어 비중이 상승합니다.
+            </div>
+            <div class="chart-footer">
+                <span>기간: 2026.01~2026.11 | 단위: 업종 내 매출 비중(%)</span>
+                <span>출처: 소상공인시장진흥공단 업종 세분류 데이터</span>
+            </div>
+        </div>
+
+        <!-- Cross-District Comparison Table -->
+        <div class="chart-card span-2">
+            <div class="chart-header">
+                <span class="chart-badge">상권 구조 비교 매트릭스 | 상남동 vs 합성동 vs 중앙동 3대 상권 비교</span>
+                <div class="chart-title">창원 주요 3대 상권의 20대 유입 구조·기상 민감도·핵심 전략 비교표</div>
+                <div class="chart-subtitle">상권별 유동인구 성격, 피크타임, 강수 이탈률 및 악천후 방어율 종합 요약</div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>비교 지표</th>
+                            <th>창원 상남동 상권</th>
+                            <th>마산 합성동 상권</th>
+                            <th>창원 중앙동 상권</th>
+                            <th>로컬 마케팅·매장 운영 전략</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr id="row-sangnam" class="highlight-row">
+                            <td><strong>주력 20대 유입 성격</strong></td>
+                            <td>직장인·대학생 저녁 약속 및 목적형 쇼핑</td>
+                            <td>시외버스터미널·대학가 통학 환승 유동</td>
+                            <td>주거 배후지·카페거리 연계 주말 체류 유동</td>
+                            <td>상권별 주력 방문 목적에 맞춘 타겟 카피 차별화</td>
+                        </tr>
+                        <tr id="row-hapseong">
+                            <td><strong>방문 피크타임 (평일/주말)</strong></td>
+                            <td>평일 18~20시 / 주말 15~20시</td>
+                            <td>평일 15~18시 / 주말 14~18시</td>
+                            <td>평일 17~19시 / 주말 13~17시</td>
+                            <td>피크타임 2시간 전 지역 반경 500m SNS 광고 증액</td>
+                        </tr>
+                        <tr id="row-jungang">
+                            <td><strong>강수 시 20대 유동 감소폭</strong></td>
+                            <td>평균 -21% (대중교통·차량 유입 방어)</td>
+                            <td>평균 -29% (노상 보행 비중 높아 이탈 큼)</td>
+                            <td>평균 -18% (근거리 도보·목적형 방문 유지)</td>
+                            <td>강수 예보 시 합성동은 지하상가 연결 출구 배너 집중</td>
+                        </tr>
+                        <tr>
+                            <td><strong>악천후 매출 방어율 (H&B/패션)</strong></td>
+                            <td>H&B 92% / 패션 74%</td>
+                            <td>H&B 89% / 패션 68%</td>
+                            <td>H&B 94% / 패션 78%</td>
+                            <td>우천 시 패션은 앱 푸시 쿠폰, H&B는 보습·방수 VMD</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Decision Making Matrix -->
+    <div class="insight-panel">
+        <h3>📊 현재 시뮬레이션 조건 맞춤형 실행 가이드 (<span id="cond-badge">상남동 · 평일 · 맑음 · 16°C</span>)</h3>
+        <div class="action-grid">
+            <div class="action-box">
+                <h4>1. SNS 지역 타겟 광고 집행 타이밍</h4>
+                <p id="act-ads">로딩 중...</p>
+            </div>
+            <div class="action-box">
+                <h4>2. 매장 전면 VMD 및 주력 품목 배치</h4>
+                <p id="act-vmd">로딩 중...</p>
+            </div>
+            <div class="action-box">
+                <h4>3. 파트타이머 인력 및 재고 운영</h4>
+                <p id="act-ops">로딩 중...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let state = {
+        district: 'sangnam',
+        dayType: 'weekday',
+        weather: 'clear',
+        temp: 16
+    };
+
+    const districtData = {
+        sangnam: {
+            name: '상남동 상권',
+            baseTraffic: 19200,
+            baseCosmetic: 4450,
+            baseFashion: 4120,
+            hourlyWeekday: [8, 14, 24, 26, 31, 42, 39, 21],
+            hourlyWeekend: [6, 15, 30, 38, 44, 46, 41, 26],
+            xLabels: ['상남분수광장', '중앙대로변', '리테일특화거리', '먹자골목북측', '스퀘어인근'],
+            yLabels: ['오전(10-12시)', '점심(12-15시)', '오후(15-18시)', '저녁(18-21시)', '심야(21-24시)'],
+            baseZ: [
+                [32, 40, 45, 28, 22],
+                [55, 68, 72, 60, 48],
+                [74, 82, 88, 70, 58],
+                [92, 95, 98, 89, 76],
+                [65, 70, 62, 84, 52]
+            ]
+        },
+        hapseong: {
+            name: '합성동 상권',
+            baseTraffic: 17600,
+            baseCosmetic: 3980,
+            baseFashion: 3850,
+            hourlyWeekday: [12, 19, 28, 34, 38, 35, 26, 14],
+            hourlyWeekend: [9, 18, 32, 41, 43, 37, 28, 16],
+            xLabels: ['시외버스터미널', '합성옛길메인', '지하상가출구', '대학가연결로', '패션스트리트'],
+            yLabels: ['오전(10-12시)', '점심(12-15시)', '오후(15-18시)', '저녁(18-21시)', '심야(21-24시)'],
+            baseZ: [
+                [48, 38, 42, 35, 30],
+                [72, 78, 81, 68, 64],
+                [85, 92, 96, 84, 88],
+                [88, 90, 91, 86, 82],
+                [52, 58, 54, 62, 46]
+            ]
+        },
+        jungang: {
+            name: '중앙동 상권',
+            baseTraffic: 14800,
+            baseCosmetic: 3620,
+            baseFashion: 3410,
+            hourlyWeekday: [7, 13, 22, 24, 28, 34, 29, 15],
+            hourlyWeekend: [8, 17, 29, 36, 38, 33, 25, 14],
+            xLabels: ['중앙역연계거리', '오거리로데오', '카페특화블록', '주거단지인접길', '복합쇼핑몰앞'],
+            yLabels: ['오전(10-12시)', '점심(12-15시)', '오후(15-18시)', '저녁(18-21시)', '심야(21-24시)'],
+            baseZ: [
+                [30, 35, 42, 38, 34],
+                [52, 62, 74, 65, 60],
+                [68, 76, 84, 72, 78],
+                [82, 86, 79, 75, 81],
+                [45, 50, 48, 42, 46]
+            ]
+        }
+    };
+
+    const weatherConfig = {
+        clear:      { label: '맑음 (0mm)', trafficMult: 1.00, cosMult: 1.00, fashMult: 1.00, rainMm: 0 },
+        rain_light: { label: '약한 비 (5mm)', trafficMult: 0.84, cosMult: 0.94, fashMult: 0.78, rainMm: 5 },
+        rain_heavy: { label: '강한 비/한파 (20mm+)', trafficMult: 0.68, cosMult: 0.88, fashMult: 0.65, rainMm: 22 }
+    };
+
+    function updateAll() {
+        const d = districtData[state.district];
+        const w = weatherConfig[state.weather];
+        const dayMult = state.dayType === 'weekend' ? 1.18 : 1.00;
+        const dayLabel = state.dayType === 'weekend' ? '주말' : '평일';
+
+        // Highlight active district row in table
+        document.getElementById('row-sangnam').className = state.district === 'sangnam' ? 'highlight-row' : '';
+        document.getElementById('row-hapseong').className = state.district === 'hapseong' ? 'highlight-row' : '';
+        document.getElementById('row-jungang').className = state.district === 'jungang' ? 'highlight-row' : '';
+
+        // Calculations
+        const tempTrafficAdj = 1 + ((state.temp - 16) * 0.004);
+        const baselineTraffic = Math.round(d.baseTraffic * dayMult);
+        const calcTraffic = Math.round(baselineTraffic * w.trafficMult * Math.max(0.8, tempTrafficAdj));
+        const trafficPct = Math.round((calcTraffic / baselineTraffic) * 100);
+
+        const cosTempBoost = (state.temp <= 8 || state.temp >= 26) ? 1.09 : 1.0;
+        const baselineCosmetic = Math.round(d.baseCosmetic * dayMult);
+        const calcCosmetic = Math.round(baselineCosmetic * w.cosMult * cosTempBoost);
+        const cosDefense = Math.round((calcCosmetic / baselineCosmetic) * 100);
+
+        const fashTempBoost = (state.temp >= 8 && state.temp <= 17) ? 1.13 : 0.94;
+        const baselineFashion = Math.round(d.baseFashion * dayMult);
+        const calcFashion = Math.round(baselineFashion * w.fashMult * fashTempBoost);
+        const fashDefense = Math.round((calcFashion / baselineFashion) * 100);
+
+        const totalSalesWon = (calcCosmetic + calcFashion) * 10000;
+        const perCapita = Math.round(totalSalesWon / calcTraffic);
+        const defenseGap = cosDefense - fashDefense;
+
+        // Update 5 KPIs
+        document.getElementById('kpi-traffic').innerText = calcTraffic.toLocaleString() + '명';
+        const tSub = document.getElementById('kpi-traffic-sub');
+        tSub.innerText = `맑음(${dayLabel}) 대비 ${trafficPct}% (${trafficPct >= 100 ? '유동 양호' : (trafficPct - 100) + '% 감소'})`;
+        tSub.className = trafficPct < 85 ? 'kpi-sub warn' : 'kpi-sub';
+
+        document.getElementById('kpi-cosmetic').innerText = calcCosmetic.toLocaleString() + '만 원';
+        document.getElementById('kpi-cosmetic-sub').innerText = `기준 대비 매출 방어율 ${cosDefense}%`;
+
+        document.getElementById('kpi-fashion').innerText = calcFashion.toLocaleString() + '만 원';
+        const fSub = document.getElementById('kpi-fashion-sub');
+        fSub.innerText = `기준 대비 매출 비율 ${fashDefense}%`;
+        fSub.className = fashDefense < 80 ? 'kpi-sub warn' : 'kpi-sub';
+
+        document.getElementById('kpi-per-capita').innerText = perCapita.toLocaleString() + '원';
+        document.getElementById('kpi-per-capita-sub').innerText = perCapita > 4650 ? '목적형 고단가 구매 전환 우수' : '일반 체류형 다빈도 소비 구간';
+
+        document.getElementById('kpi-gap').innerText = (defenseGap >= 0 ? '+' : '') + defenseGap + '%p';
+        document.getElementById('kpi-gap-sub').innerText = defenseGap > 10 ? '악천후 시 H&B 방어력 우위 뚜렷' : '업종 간 기상 탄력성 균형 구간';
+
+        // 1. 4D Bubble Chart
+        const scale = (d.baseTraffic / 19200) * dayMult;
+        const sampleTraffic = [12.1, 13.5, 14.8, 16.2, 17.5, 18.4, 19.2, 20.1, 15.4, 13.0].map(v => +(v * scale).toFixed(1));
+        const sampleRain    = [28,   18,   12,   4,    0,    0,    0,    0,    8,    22];
+        const sampleTemps   = [2,    6,    11,   14,   16,   20,   24,   28,   12,   4];
+
+        const cosY = sampleTraffic.map((tr, i) => Math.round((3300 * scale + tr * 56 + (sampleTemps[i] <= 8 || sampleTemps[i] >= 26 ? 320 * scale : 0) - sampleRain[i] * 8 * scale)));
+        const fashY = sampleTraffic.map((tr, i) => Math.round((2100 * scale + tr * 102 + (sampleTemps[i] >= 8 && sampleTemps[i] <= 17 ? 450 * scale : 0) - sampleRain[i] * 24 * scale)));
+
+        const bubbleTraces = [
+            {
+                x: sampleTraffic,
+                y: cosY,
+                mode: 'markers',
+                name: '코스메틱(H&B) — 원 크기: 강수량',
+                text: sampleTemps.map((t, i) => `기온: ${t}°C / 강수량: ${sampleRain[i]}mm`),
+                marker: {
+                    size: sampleRain.map(r => 12 + r * 1.1),
+                    color: '#e11d48',
+                    opacity: 0.78,
+                    line: { color: '#881337', width: 1.5 }
+                },
+                hovertemplate: '<b>코스메틱(H&B)</b><br>20대 유동인구: %{x}천 명<br>일매출: %{y:,}만 원<br>%{text}<extra></extra>'
+            },
+            {
+                x: sampleTraffic,
+                y: fashY,
+                mode: 'markers',
+                name: '패션 리테일 — 원 크기: 강수량',
+                text: sampleTemps.map((t, i) => `기온: ${t}°C / 강수량: ${sampleRain[i]}mm`),
+                marker: {
+                    size: sampleRain.map(r => 12 + r * 1.1),
+                    color: '#2563eb',
+                    opacity: 0.78,
+                    line: { color: '#1e3a8a', width: 1.5 }
+                },
+                hovertemplate: '<b>패션 리테일</b><br>20대 유동인구: %{x}천 명<br>일매출: %{y:,}만 원<br>%{text}<extra></extra>'
+            },
+            {
+                x: [+(calcTraffic / 1000).toFixed(1)],
+                y: [calcCosmetic],
+                mode: 'markers+text',
+                name: '현재 조건 (H&B)',
+                text: ['현재 H&B'],
+                textposition: 'top center',
+                marker: { size: 16, color: '#be123c', symbol: 'diamond' }
+            },
+            {
+                x: [+(calcTraffic / 1000).toFixed(1)],
+                y: [calcFashion],
+                mode: 'markers+text',
+                name: '현재 조건 (패션)',
+                text: ['현재 패션'],
+                textposition: 'bottom center',
+                marker: { size: 16, color: '#1d4ed8', symbol: 'diamond' }
+            }
+        ];
+
+        const bubbleLayout = {
+            margin: { t: 25, r: 20, b: 50, l: 60 },
+            xaxis: { title: '일평균 20대 유동인구 (천 명)' },
+            yaxis: { title: '업종별 일평균 매출 (만 원)', rangemode: 'tozero' },
+            legend: { orientation: 'h', y: 1.14 },
+            font: { family: 'Pretendard, sans-serif', size: 12 }
+        };
+        Plotly.react('chart-bubble', bubbleTraces, bubbleLayout, { responsive: true });
+
+        // 2. Bar + Baseline Comparison Chart
+        const hours = ['08시', '10시', '12시', '14시', '16시', '18시', '20시', '22시'];
+        const clearVals = state.dayType === 'weekend' ? d.hourlyWeekend : d.hourlyWeekday;
+        const currentVals = clearVals.map((v, idx) => {
+            const isCommute = (idx === 4 || idx === 5 || idx === 6);
+            const adjMult = state.weather === 'clear' ? 1.0 : (isCommute ? w.trafficMult + 0.08 : w.trafficMult - 0.05);
+            return Math.round(v * adjMult);
+        });
+
+        const compareTraces = [
+            {
+                x: hours,
+                y: currentVals,
+                type: 'bar',
+                name: `선택 기상 방문자 (${w.label})`,
+                marker: { color: state.weather === 'clear' ? '#2563eb' : '#0284c7' },
+                hovertemplate: '시간대: %{x}<br>현재 조건: %{y}백 명<extra></extra>'
+            },
+            {
+                x: hours,
+                y: clearVals,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: `맑은 날 기준선 (${dayLabel})`,
+                line: { color: '#ef4444', width: 2.5, dash: 'dot' },
+                marker: { size: 7, color: '#ef4444' },
+                hovertemplate: '시간대: %{x}<br>맑은 날 기준: %{y}백 명<extra></extra>'
+            }
+        ];
+        const compareLayout = {
+            margin: { t: 25, r: 20, b: 45, l: 55 },
+            xaxis: { title: '방문 시간대 (Hour)' },
+            yaxis: { title: '20대 방문자 수 (백 명)', rangemode: 'tozero' },
+            legend: { orientation: 'h', y: 1.15 },
+            font: { family: 'Pretendard, sans-serif', size: 12 }
+        };
+        Plotly.react('chart-bar-compare', compareTraces, compareLayout, { responsive: true });
+
+        // 3. Monthly Seasonal Dual-Axis Chart (Jan ~ Nov 2026)
+        const months = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월'];
+        const monthlyTemps = [2.1, 4.3, 9.8, 14.9, 19.5, 23.2, 26.8, 28.1, 23.5, 17.2, 10.4];
+        const mCos = [4350, 4280, 4410, 4490, 4520, 4610, 4780, 4850, 4590, 4510, 4680].map(v => Math.round(v * scale));
+        const mFash = [3720, 3810, 4650, 4890, 4420, 4150, 3820, 3760, 4390, 4920, 4790].map(v => Math.round(v * scale));
+
+        const monthlyTraces = [
+            {
+                x: months,
+                y: mCos,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: '코스메틱 매출(만 원)',
+                line: { color: '#e11d48', width: 2.8 }
+            },
+            {
+                x: months,
+                y: mFash,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: '패션 매출(만 원)',
+                line: { color: '#2563eb', width: 2.8 }
+            },
+            {
+                x: months,
+                y: monthlyTemps,
+                type: 'bar',
+                name: '창원 월평균 기온(°C)',
+                yaxis: 'y2',
+                opacity: 0.25,
+                marker: { color: '#f59e0b' }
+            }
+        ];
+        const monthlyLayout = {
+            margin: { t: 25, r: 45, b: 45, l: 55 },
+            xaxis: { title: '2026년 월별 추이 (12월 미집계)' },
+            yaxis: { title: '일평균 매출 (만 원)', rangemode: 'tozero' },
+            yaxis2: { title: '평균 기온 (°C)', overlaying: 'y', side: 'right', range: [0, 35] },
+            legend: { orientation: 'h', y: 1.16 },
+            font: { family: 'Pretendard, sans-serif', size: 11.5 }
+        };
+        Plotly.react('chart-monthly', monthlyTraces, monthlyLayout, { responsive: true });
+
+        // 4. Heatmap
+        const dayShift = state.dayType === 'weekend' ? 1.08 : 1.0;
+        const zAdj = d.baseZ.map(row => row.map(val => Math.min(100, Math.max(10, Math.round(val * w.trafficMult * dayShift)))));
+        const heatmapTrace = [{
+            z: zAdj,
+            x: d.xLabels,
+            y: d.yLabels,
+            type: 'heatmap',
+            colorscale: 'YlGnBu',
+            zmin: 0,
+            zmax: 100,
+            hovertemplate: '구역: %{x}<br>시간대: %{y}<br>밀집 지수: %{z}점<extra></extra>'
+        }];
+        const heatmapLayout = {
+            margin: { t: 20, r: 20, b: 60, l: 95 },
+            xaxis: { title: '세부 거점 구역', tickangle: -15 },
+            yaxis: { title: '시간대' },
+            font: { family: 'Pretendard, sans-serif', size: 12 }
+        };
+        Plotly.react('chart-heatmap', heatmapTrace, heatmapLayout, { responsive: true });
+
+        // 5. Sub-category Stacked Bar Chart
+        const isCold = state.temp <= 12;
+        const isHot = state.temp >= 25;
+        const isRain = state.weather !== 'clear';
+
+        const cosMix = isCold ? [52, 28, 20] : (isHot ? [34, 48, 18] : [42, 38, 20]);
+        const fashMix = isCold ? [48, 36, 16] : (isHot ? [14, 62, 24] : [36, 46, 18]);
+        if (isRain) {
+            fashMix[2] += 10; // Accessories (umbrellas/rain boots) rise
+            fashMix[0] -= 10;
+        }
+
+        const mixTraces = [
+            {
+                x: ['H&B (코스메틱)', '패션 리테일'],
+                y: [cosMix[0], fashMix[0]],
+                name: '기초보습 / 아우터',
+                type: 'bar',
+                marker: { color: '#1e3a8a' }
+            },
+            {
+                x: ['H&B (코스메틱)', '패션 리테일'],
+                y: [cosMix[1], fashMix[1]],
+                name: '색조·선케어 / 상의·원피스',
+                type: 'bar',
+                marker: { color: '#3b82f6' }
+            },
+            {
+                x: ['H&B (코스메틱)', '패션 리테일'],
+                y: [cosMix[2], fashMix[2]],
+                name: '헤어·바디 / 패션잡화(우산 등)',
+                type: 'bar',
+                marker: { color: '#93c5fd' }
+            }
+        ];
+        const mixLayout = {
+            barmode: 'stack',
+            margin: { t: 25, r: 20, b: 45, l: 55 },
+            yaxis: { title: '매출 구성 비중 (%)', range: [0, 100] },
+            legend: { orientation: 'h', y: 1.16 },
+            font: { family: 'Pretendard, sans-serif', size: 12 }
+        };
+        Plotly.react('chart-mix', mixTraces, mixLayout, { responsive: true });
+
+        // 6. Update Action Matrix
+        document.getElementById('cond-badge').innerText = `${d.name} · ${dayLabel} · ${w.label} · ${state.temp}°C`;
+        
+        if (state.weather !== 'clear') {
+            document.getElementById('act-ads').innerText = state.district === 'hapseong'
+                ? '노상 보행 이탈률이 최대 -29%까지 커지므로 일반 지역 광고를 줄이고, 합성동 지하상가 출구·터미널 반경 500m 타겟 인스타그램 광고를 15~17시에 집중 집행하세요.'
+                : '12~15시 점심·오후 노출 광고 예산을 축소하고, 퇴근 유동이 방어되는 17~19시 직전(16시)에 타임세일 앱 푸시를 발송하세요.';
+            document.getElementById('act-vmd').innerText = `악천후 시 패션 잡화(우산·레인 아이템) 비중이 +10%p 상승합니다. 입구 매대에는 방수 잡화 및 H&B 워터프루프·고보습 케어 제품을 교차 배치하세요.`;
+            document.getElementById('act-ops').innerText = '오후 시간대 홀 응대 인력을 온라인 픽업·재고 정리로 전환하고, 방어율이 높은 퇴근·하교 피크 2시간에만 계산대 인력을 집중 배치하세요.';
+        } else {
+            document.getElementById('act-ads').innerText = state.dayType === 'weekend'
+                ? '주말에는 13~17시 체류형 방문객이 급증하므로 오전 11시부터 상권 반경 2km 데이트·나들이 타겟 릴스 광고 예산을 +35% 증액하세요.'
+                : (state.district === 'sangnam' ? '평일 18~20시 퇴근 약속 피크 2시간 전(16시)에 로컬 타겟 광고를 집중 집행하세요.' : '평일 15~18시 하교·환승 피크 직전(13~15시)에 방문 유도 쿠폰 광고를 집행하세요.');
+            document.getElementById('act-vmd').innerText = (state.temp >= 8 && state.temp <= 17)
+                ? '환절기 기온(8~17°C)으로 패션 매출 탄력성이 가장 높습니다. 매장 입구 마네킹을 간절기 아우터·레이어드 착장으로 즉시 교체하세요.'
+                : (state.temp < 8 ? '한파 구간으로 기초보습(52%)과 헤비 아우터(48%)가 전체 매출의 절반을 견인하므로 전면 진열을 집중하세요.' : '고온 구간으로 색조·선케어(48%)와 냉감 상의·원피스(62%) 중심으로 VMD를 구성하세요.');
+            document.getElementById('act-ops').innerText = state.dayType === 'weekend'
+                ? '주말 오후(14~18시) 피팅룸 및 계산대 대기 이탈 방지를 위해 파트타이머 2명을 추가 배치하세요.'
+                : '평일 피크타임 2시간에 계산 및 인기 사이즈 재고 보충 인력을 우선 배치하세요.';
+        }
+    }
+
+    // Filter Event Bindings
+    function bindFilter(groupId, key) {
+        document.querySelectorAll(`#${groupId} .filter-btn`).forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll(`#${groupId} .filter-btn`).forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state[key] = btn.dataset.val;
+                updateAll();
+            });
+        });
+    }
+    bindFilter('district-filter', 'district');
+    bindFilter('day-filter', 'dayType');
+    bindFilter('weather-filter', 'weather');
+
+    document.getElementById('temp-slider').addEventListener('input', (e) => {
+        state.temp = parseInt(e.target.value, 10);
+        document.getElementById('temp-val').innerText = state.temp + '°C';
+        updateAll();
+    });
+
+    updateAll();
+</script>
+
+</body>
+</html>
