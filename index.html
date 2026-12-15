@@ -285,7 +285,7 @@
         <div class="kpi-card conversion">
             <div class="kpi-title">20대 1인당 추정 소비액 (객단가 지수)</div>
             <div class="kpi-value" id="kpi-per-capita">4,724원</div>
-            <div class="kpi-sub id="kpi-per-capita-sub">유동인구 대비 구매 전환 효율</div>
+            <div class="kpi-sub" id="kpi-per-capita-sub">유동인구 대비 구매 전환 효율</div>
         </div>
         <div class="kpi-card elasticity">
             <div class="kpi-title">강수 대비 매출 방어 격차 (H&B - 패션)</div>
@@ -536,6 +536,10 @@
     };
 
     function updateAll() {
+        if (typeof Plotly === 'undefined') {
+            setTimeout(updateAll, 150);
+            return;
+        }
         const d = districtData[state.district];
         const w = weatherConfig[state.weather];
         const dayMult = state.dayType === 'weekend' ? 1.18 : 1.00;
@@ -763,7 +767,7 @@
         const cosMix = isCold ? [52, 28, 20] : (isHot ? [34, 48, 18] : [42, 38, 20]);
         const fashMix = isCold ? [48, 36, 16] : (isHot ? [14, 62, 24] : [36, 46, 18]);
         if (isRain) {
-            fashMix[2] += 10; // Accessories (umbrellas/rain boots) rise
+            fashMix[2] += 10;
             fashMix[0] -= 10;
         }
 
@@ -806,7 +810,7 @@
             document.getElementById('act-ads').innerText = state.district === 'hapseong'
                 ? '노상 보행 이탈률이 최대 -29%까지 커지므로 일반 지역 광고를 줄이고, 합성동 지하상가 출구·터미널 반경 500m 타겟 인스타그램 광고를 15~17시에 집중 집행하세요.'
                 : '12~15시 점심·오후 노출 광고 예산을 축소하고, 퇴근 유동이 방어되는 17~19시 직전(16시)에 타임세일 앱 푸시를 발송하세요.';
-            document.getElementById('act-vmd').innerText = `악천후 시 패션 잡화(우산·레인 아이템) 비중이 +10%p 상승합니다. 입구 매대에는 방수 잡화 및 H&B 워터프루프·고보습 케어 제품을 교차 배치하세요.`;
+            document.getElementById('act-vmd').innerText = '악천후 시 패션 잡화(우산·레인 아이템) 비중이 +10%p 상승합니다. 입구 매대에는 방수 잡화 및 H&B 워터프루프·고보습 케어 제품을 교차 배치하세요.';
             document.getElementById('act-ops').innerText = '오후 시간대 홀 응대 인력을 온라인 픽업·재고 정리로 전환하고, 방어율이 높은 퇴근·하교 피크 2시간에만 계산대 인력을 집중 배치하세요.';
         } else {
             document.getElementById('act-ads').innerText = state.dayType === 'weekend'
@@ -842,6 +846,7 @@
         updateAll();
     });
 
+    window.addEventListener('load', updateAll);
     updateAll();
 </script>
 
